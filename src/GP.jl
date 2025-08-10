@@ -1,42 +1,45 @@
-struct GP{T1, T2<:AbstractKernel}
+abstract type AbstractGP end
 
+struct GP{T1, T2<:AbstractKernel} <:AbstractGP
     x::T1
     y::T1
     kernel::T2
-
 end
+
 
 function GP(;x = x, y = y, kernel = kernel)
-
     GP(x, y, kernel)
-
 end
 
-function loglikelihood(gp::GP, params)
 
-    θ, σ = params[1:2], params[3]
+function (gp::GP)(params)
+    
+    θ, σ = params[1:numparams(gp.kernel)], params[end]
 
-    K = calculatecovariance(gp.kernel, gp.x, θ) + σ^2*I + 1e-8*I# add jitter
-
-    N = length(gp.x)
-
-    logpdf(MvNormal(zeros(N), K), gp.y)
-
+    K = calculatecovariance(gp.kernel, gp.x, gp.x, θ) + σ^2*I + 1e-8*I # add jitter
+    
+    MvNormal(zeros(length(gp.x)), K)
+    
 end
+
+numparams(gp::GP) = numparams(gp.kernel) + 1
+
+loglikelihood(gp::GP, params) = logpdf(gp(params), gp.y)
+
 
 function (gp::GP)(params, xtest)
 
     θ, σ = params[1:2], params[3]
 
-    K = calculatecovariance(gp.kernel, gp.x, θ) + σ^2*I + 1e-8*I# add jitter
+    Kxx = calculatecovariance(gp.kernel, gp.x, gp.x, θ) + σ^2*I + 1e-8*I # add jitter
 
-    K⭑ = calculatecovariance(gp.kernel, xtest, gp.x, θ)
+    Kx⭑x = calculatecovariance(gp.kernel, xtest, gp.x, θ)
 
-    K⭑⭑ = calculatecovariance(gp.kernel, xtest, xtest, θ)
+    Kx⭑x⭑ = calculatecovariance(gp.kernel, xtest, xtest, θ)
 
-    μpred = K⭑*(K\gp.y)
+    μpred = Kx⭑x * (Kxx \ gp.y)
     
-    Σpred =  Symmetric(K⭑⭑ - K⭑*(K\K⭑')) + 1e-8*I
+    Σpred =  Symmetric(Kx⭑x⭑ - Kx⭑x * (Kxx \ Kx⭑x')) + 1e-8*I
 
     MvNormal(μpred, Σpred)
 

@@ -1,30 +1,54 @@
 abstract type AbstractKernel end
 
-struct RBF <:AbstractKernel
+struct RBF <:AbstractKernel 
+
+    distance::Metric
 
 end
 
-function (a::RBF)(x, y; θ) 
+function RBF() # constructor
 
-    θ[1]^2*exp(-(x-y)^2 /  θ[2]^2)
-
-end
-
-struct OU <:AbstractKernel
+    RBF(Distances.Euclidean()) # default metric is Euclidean
 
 end
 
-function (a::OU)(x, y; θ) 
 
-    θ[1]^2*exp(-norm(x-y) /  θ[2]^2)
+function evaluatekernel(a::RBF, x, y; θ)
+   
+    d = evaluate(a.distance, x, y)
+
+    θ[1]^2*exp(-d^2 /  θ[2]^2)
 
 end
 
-numparams(::RBF) = 2
 
-numparams(::OU) = 2
+function (a::RBF)(x, y; θ) # callable struct
+
+    d = evaluate(a.distance, x, y)
+
+    θ[1]^2*exp(-d^2 /  θ[2]^2)
+
+end
+
+numparams(kernel::RBF) = 2
 
 calculatecovariance(kernel, x, y, θ) = [kernel(xᵢ, yᵢ; θ) for xᵢ in x, yᵢ in y]
 
-calculatecovariance(kernel, x, θ) = calculatecovariance(kernel, x, x, θ)
+struct OU <:AbstractKernel 
+    
+    distance::Metric
 
+end
+
+OU() = OU(Distances.Euclidean())
+
+
+function (a::OU)(x, y; θ) 
+
+    d = evaluate(a.distance, x, y)
+
+    θ[1]^2*exp(-d /  θ[2]^2)
+
+end
+
+numparams(kernel::OU) = 2
